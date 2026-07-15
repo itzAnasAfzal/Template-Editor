@@ -14,6 +14,7 @@ const {
 const path = require("path");
 const fs = require("fs");
 const cheerio = require("cheerio");
+const { pathToFileURL } = require("url");
 
 // ─── Window ─────────────────────────────────────────────────────────────────
 
@@ -262,7 +263,9 @@ function findAssetsDir(projectPath) {
 // ─── IPC: Get inject script path ─────────────────────────────────────────────
 
 ipcMain.handle("get-webview-preload", async () => {
-  return path.join(__dirname, "preview", "webview-preload.js");
+  return pathToFileURL(
+    path.join(__dirname, "preview", "webview-preload.js"),
+  ).toString();
 });
 
 ipcMain.handle("get-inject-script", async () => {

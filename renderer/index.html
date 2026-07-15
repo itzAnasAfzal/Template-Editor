@@ -1,236 +1,402 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Template Editor</title>
-  <meta name="description" content="Local CMS for static HTML websites — edit content visually without touching code." />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
-</head>
-<body>
-
-  <!-- ── Custom Titlebar ── -->
-  <div id="titlebar">
-    <div id="titlebar-drag">
-      <span id="app-logo">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
-        </svg>
-      </span>
-      <span id="app-name">Template Editor</span>
-      <span id="project-name-display"></span>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Template Editor</title>
+    <meta
+      name="description"
+      content="Local CMS for static HTML websites — edit content visually without touching code."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <!-- ── Custom Titlebar ── -->
+    <div id="titlebar">
+      <div id="titlebar-drag">
+        <span id="app-logo">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
+            <path d="M12 2L2 7l10 5 10-5-10-5z" />
+            <path d="M2 17l10 5 10-5" />
+            <path d="M2 12l10 5 10-5" />
+          </svg>
+        </span>
+        <span id="app-name">Template Editor</span>
+        <span id="project-name-display"></span>
+      </div>
+      <div id="titlebar-controls">
+        <button id="btn-minimize" title="Minimize">&#8211;</button>
+        <button id="btn-maximize" title="Maximize">&#9633;</button>
+        <button id="btn-close" title="Close">&#10005;</button>
+      </div>
     </div>
-    <div id="titlebar-controls">
-      <button id="btn-minimize" title="Minimize">&#8211;</button>
-      <button id="btn-maximize" title="Maximize">&#9633;</button>
-      <button id="btn-close"    title="Close">&#10005;</button>
+
+    <!-- ── Main Layout ── -->
+    <div id="app">
+      <!-- ─── Left Panel ─────────────────────────────────────────────────── -->
+      <aside id="panel">
+        <!-- Toolbar -->
+        <div id="toolbar">
+          <button
+            id="btn-open-project"
+            class="btn-primary"
+            title="Open a website folder"
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <path
+                d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"
+              />
+            </svg>
+            Open Project
+          </button>
+
+          <!-- File switcher -->
+          <div id="file-switcher-wrap" class="hidden">
+            <label class="field-label">Page</label>
+            <select id="file-switcher"></select>
+          </div>
+        </div>
+
+        <div class="panel-divider"></div>
+
+        <!-- Mode Toggle -->
+        <div id="mode-toggle-wrap">
+          <span class="field-label">Editor Mode</span>
+          <div id="mode-toggle">
+            <button
+              id="btn-interact"
+              class="mode-btn active"
+              title="Interact with the website normally"
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <path d="M5 12h14M12 5l7 7-7 7" />
+              </svg>
+              Interact
+            </button>
+            <button
+              id="btn-select"
+              class="mode-btn"
+              title="Click elements to edit them"
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z" />
+              </svg>
+              Select
+            </button>
+          </div>
+        </div>
+
+        <div class="panel-divider"></div>
+
+        <!-- Edit Area -->
+        <div id="edit-area">
+          <!-- Placeholder state -->
+          <div id="placeholder-state">
+            <div class="placeholder-icon">
+              <svg
+                width="40"
+                height="40"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+              >
+                <path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z" />
+              </svg>
+            </div>
+            <p id="placeholder-title">No element selected</p>
+            <p id="placeholder-sub">
+              Switch to <strong>Select Mode</strong> and click any text or image
+              on the website to start editing.
+            </p>
+          </div>
+
+          <!-- No project state -->
+          <div id="no-project-state" class="hidden">
+            <div class="placeholder-icon">
+              <svg
+                width="40"
+                height="40"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+              >
+                <path
+                  d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"
+                />
+              </svg>
+            </div>
+            <p id="np-title">Open a Project</p>
+            <p id="np-sub">
+              Click <strong>Open Project</strong> above to load a static HTML
+              website folder.
+            </p>
+          </div>
+
+          <!-- Text Edit Panel -->
+          <div id="text-panel" class="edit-panel hidden">
+            <div class="selected-badge">
+              <span id="text-tag-badge" class="tag-badge">H1</span>
+              <span id="text-selector-display" class="selector-text"></span>
+            </div>
+            <label class="field-label">Content</label>
+            <textarea
+              id="text-input"
+              class="edit-textarea"
+              rows="5"
+              placeholder="Edit text content..."
+            ></textarea>
+
+            <div class="meta-grid">
+              <div class="meta-item">
+                <span class="meta-label">Tag</span>
+                <span id="meta-tag" class="meta-value"></span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">ID</span>
+                <span id="meta-id" class="meta-value muted"></span>
+              </div>
+              <div class="meta-item full-width">
+                <span class="meta-label">Classes</span>
+                <span id="meta-classes" class="meta-value muted"></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Image Edit Panel -->
+          <div id="image-panel" class="edit-panel hidden">
+            <div class="selected-badge">
+              <span class="tag-badge">IMG</span>
+              <span id="img-selector-display" class="selector-text"></span>
+            </div>
+
+            <label class="field-label">Current Source</label>
+            <div id="img-src-display" class="src-display"></div>
+
+            <label class="field-label">Preview</label>
+            <div id="img-preview-wrap">
+              <img id="img-preview" src="" alt="Preview" />
+            </div>
+
+            <button id="btn-choose-image" class="btn-secondary">
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <rect x="3" y="3" width="18" height="18" rx="2" />
+                <circle cx="8.5" cy="8.5" r="1.5" />
+                <polyline points="21 15 16 10 5 21" />
+              </svg>
+              Choose Image
+            </button>
+
+            <label class="field-label" style="margin-top: 12px">Alt Text</label>
+            <input
+              id="alt-input"
+              type="text"
+              class="edit-input"
+              placeholder="Describe this image..."
+            />
+
+            <div class="meta-grid" style="margin-top: 10px">
+              <div class="meta-item full-width">
+                <span class="meta-label">ID</span>
+                <span id="img-meta-id" class="meta-value muted"></span>
+              </div>
+              <div class="meta-item full-width">
+                <span class="meta-label">Classes</span>
+                <span id="img-meta-classes" class="meta-value muted"></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Link Edit Panel -->
+          <div id="link-panel" class="edit-panel hidden">
+            <div class="selected-badge">
+              <span class="tag-badge">A</span>
+              <span id="link-selector-display" class="selector-text"></span>
+            </div>
+            <label class="field-label">Link Text</label>
+            <input
+              id="link-text-input"
+              type="text"
+              class="edit-input"
+              placeholder="Link label..."
+            />
+            <label class="field-label">URL (href)</label>
+            <input
+              id="link-href-input"
+              type="text"
+              class="edit-input"
+              placeholder="https://..."
+            />
+            <div class="meta-grid" style="margin-top: 10px">
+              <div class="meta-item">
+                <span class="meta-label">ID</span>
+                <span id="link-meta-id" class="meta-value muted"></span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">Classes</span>
+                <span id="link-meta-classes" class="meta-value muted"></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Input Edit Panel -->
+          <div id="input-panel" class="edit-panel hidden">
+            <div class="selected-badge">
+              <span id="input-tag-badge" class="tag-badge">INPUT</span>
+              <span id="input-selector-display" class="selector-text"></span>
+            </div>
+            <label class="field-label">Placeholder Text</label>
+            <input
+              id="input-placeholder-field"
+              type="text"
+              class="edit-input"
+              placeholder="Placeholder..."
+            />
+            <label class="field-label">Default Value</label>
+            <input
+              id="input-value-field"
+              type="text"
+              class="edit-input"
+              placeholder="Default value..."
+            />
+          </div>
+        </div>
+        <!-- /edit-area -->
+
+        <!-- Bottom Bar -->
+        <div id="bottom-bar">
+          <div id="bottom-left">
+            <button
+              id="btn-undo"
+              class="btn-icon"
+              title="Undo last change"
+              disabled
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <path d="M3 7v6h6" />
+                <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13" />
+              </svg>
+              Undo
+            </button>
+          </div>
+          <button
+            id="btn-save"
+            class="btn-save hidden"
+            title="Write all pending changes to HTML files"
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <path
+                d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"
+              />
+              <polyline points="17 21 17 13 7 13 7 21" />
+              <polyline points="7 3 7 8 15 8" />
+            </svg>
+            <span id="btn-save-label">Update Website</span>
+          </button>
+        </div>
+      </aside>
+      <!-- /panel -->
+
+      <!-- ─── Preview ─────────────────────────────────────────────────────── -->
+      <main id="preview-area">
+        <div id="preview-empty">
+          <div class="preview-empty-icon">
+            <svg
+              width="64"
+              height="64"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1"
+            >
+              <rect x="2" y="3" width="20" height="14" rx="2" />
+              <line x1="8" y1="21" x2="16" y2="21" />
+              <line x1="12" y1="17" x2="12" y2="21" />
+            </svg>
+          </div>
+          <h2>Open a Website Project</h2>
+          <p>
+            Click <strong>Open Project</strong> in the left panel to load a
+            static HTML website folder.
+          </p>
+        </div>
+
+        <webview
+          id="preview-webview"
+          class="hidden"
+          partition="persist:preview"
+          allowpopups
+          preload="file:///d:/HTML,%20CSS,%20JS/templates/Template%20Editor/preview/webview-preload.js"
+          webpreferences="contextIsolation=yes"
+        ></webview>
+
+        <!-- Mode indicator overlay -->
+        <div id="mode-indicator" class="hidden">
+          <span id="mode-indicator-text">🖱 Select Mode</span>
+        </div>
+      </main>
     </div>
-  </div>
+    <!-- /app -->
 
-  <!-- ── Main Layout ── -->
-  <div id="app">
+    <!-- Toast notification -->
+    <div id="toast" class="hidden"></div>
 
-    <!-- ─── Left Panel ─────────────────────────────────────────────────── -->
-    <aside id="panel">
-
-      <!-- Toolbar -->
-      <div id="toolbar">
-        <button id="btn-open-project" class="btn-primary" title="Open a website folder">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-          Open Project
-        </button>
-
-        <!-- File switcher -->
-        <div id="file-switcher-wrap" class="hidden">
-          <label class="field-label">Page</label>
-          <select id="file-switcher"></select>
-        </div>
-      </div>
-
-      <div class="panel-divider"></div>
-
-      <!-- Mode Toggle -->
-      <div id="mode-toggle-wrap">
-        <span class="field-label">Editor Mode</span>
-        <div id="mode-toggle">
-          <button id="btn-interact" class="mode-btn active" title="Interact with the website normally">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-            Interact
-          </button>
-          <button id="btn-select" class="mode-btn" title="Click elements to edit them">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/></svg>
-            Select
-          </button>
-        </div>
-      </div>
-
-      <div class="panel-divider"></div>
-
-      <!-- Edit Area -->
-      <div id="edit-area">
-
-        <!-- Placeholder state -->
-        <div id="placeholder-state">
-          <div class="placeholder-icon">
-            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/></svg>
-          </div>
-          <p id="placeholder-title">No element selected</p>
-          <p id="placeholder-sub">Switch to <strong>Select Mode</strong> and click any text or image on the website to start editing.</p>
-        </div>
-
-        <!-- No project state -->
-        <div id="no-project-state" class="hidden">
-          <div class="placeholder-icon">
-            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-          </div>
-          <p id="np-title">Open a Project</p>
-          <p id="np-sub">Click <strong>Open Project</strong> above to load a static HTML website folder.</p>
-        </div>
-
-        <!-- Text Edit Panel -->
-        <div id="text-panel" class="edit-panel hidden">
-          <div class="selected-badge">
-            <span id="text-tag-badge" class="tag-badge">H1</span>
-            <span id="text-selector-display" class="selector-text"></span>
-          </div>
-          <label class="field-label">Content</label>
-          <textarea id="text-input" class="edit-textarea" rows="5" placeholder="Edit text content..."></textarea>
-
-          <div class="meta-grid">
-            <div class="meta-item">
-              <span class="meta-label">Tag</span>
-              <span id="meta-tag" class="meta-value"></span>
-            </div>
-            <div class="meta-item">
-              <span class="meta-label">ID</span>
-              <span id="meta-id" class="meta-value muted"></span>
-            </div>
-            <div class="meta-item full-width">
-              <span class="meta-label">Classes</span>
-              <span id="meta-classes" class="meta-value muted"></span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Image Edit Panel -->
-        <div id="image-panel" class="edit-panel hidden">
-          <div class="selected-badge">
-            <span class="tag-badge">IMG</span>
-            <span id="img-selector-display" class="selector-text"></span>
-          </div>
-
-          <label class="field-label">Current Source</label>
-          <div id="img-src-display" class="src-display"></div>
-
-          <label class="field-label">Preview</label>
-          <div id="img-preview-wrap">
-            <img id="img-preview" src="" alt="Preview" />
-          </div>
-
-          <button id="btn-choose-image" class="btn-secondary">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-            Choose Image
-          </button>
-
-          <label class="field-label" style="margin-top:12px">Alt Text</label>
-          <input id="alt-input" type="text" class="edit-input" placeholder="Describe this image..." />
-
-          <div class="meta-grid" style="margin-top:10px">
-            <div class="meta-item full-width">
-              <span class="meta-label">ID</span>
-              <span id="img-meta-id" class="meta-value muted"></span>
-            </div>
-            <div class="meta-item full-width">
-              <span class="meta-label">Classes</span>
-              <span id="img-meta-classes" class="meta-value muted"></span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Link Edit Panel -->
-        <div id="link-panel" class="edit-panel hidden">
-          <div class="selected-badge">
-            <span class="tag-badge">A</span>
-            <span id="link-selector-display" class="selector-text"></span>
-          </div>
-          <label class="field-label">Link Text</label>
-          <input id="link-text-input" type="text" class="edit-input" placeholder="Link label..." />
-          <label class="field-label">URL (href)</label>
-          <input id="link-href-input" type="text" class="edit-input" placeholder="https://..." />
-          <div class="meta-grid" style="margin-top:10px">
-            <div class="meta-item">
-              <span class="meta-label">ID</span>
-              <span id="link-meta-id" class="meta-value muted"></span>
-            </div>
-            <div class="meta-item">
-              <span class="meta-label">Classes</span>
-              <span id="link-meta-classes" class="meta-value muted"></span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Input Edit Panel -->
-        <div id="input-panel" class="edit-panel hidden">
-          <div class="selected-badge">
-            <span id="input-tag-badge" class="tag-badge">INPUT</span>
-            <span id="input-selector-display" class="selector-text"></span>
-          </div>
-          <label class="field-label">Placeholder Text</label>
-          <input id="input-placeholder-field" type="text" class="edit-input" placeholder="Placeholder..." />
-          <label class="field-label">Default Value</label>
-          <input id="input-value-field" type="text" class="edit-input" placeholder="Default value..." />
-        </div>
-
-      </div><!-- /edit-area -->
-
-      <!-- Bottom Bar -->
-      <div id="bottom-bar">
-        <div id="bottom-left">
-          <button id="btn-undo" class="btn-icon" title="Undo last change" disabled>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
-            Undo
-          </button>
-        </div>
-        <button id="btn-save" class="btn-save hidden" title="Write all pending changes to HTML files">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-          <span id="btn-save-label">Update Website</span>
-        </button>
-      </div>
-
-    </aside><!-- /panel -->
-
-    <!-- ─── Preview ─────────────────────────────────────────────────────── -->
-    <main id="preview-area">
-      <div id="preview-empty">
-        <div class="preview-empty-icon">
-          <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-        </div>
-        <h2>Open a Website Project</h2>
-        <p>Click <strong>Open Project</strong> in the left panel to load a static HTML website folder.</p>
-      </div>
-
-      <webview
-        id="preview-webview"
-        class="hidden"
-        partition="persist:preview"
-        allowpopups
-        webpreferences="contextIsolation=yes"
-      ></webview>
-
-      <!-- Mode indicator overlay -->
-      <div id="mode-indicator" class="hidden">
-        <span id="mode-indicator-text">🖱 Select Mode</span>
-      </div>
-    </main>
-
-  </div><!-- /app -->
-
-  <!-- Toast notification -->
-  <div id="toast" class="hidden"></div>
-
-  <script src="renderer.js"></script>
-</body>
+    <script src="renderer.js"></script>
+  </body>
 </html>

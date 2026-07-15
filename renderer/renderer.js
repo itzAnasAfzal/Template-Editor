@@ -55,6 +55,8 @@ const toast = $("toast");
 // ── Toast ────────────────────────────────────────────────────────────────────
 
 let toastTimer;
+let selectionPollTimer = null;
+
 function showToast(msg, type = "", duration = 2500) {
   clearTimeout(toastTimer);
   toast.textContent = msg;
@@ -93,19 +95,86 @@ function updateSaveButton() {
 
 function sendToWebview(msg) {
   if (!webview || webview.classList.contains("hidden")) return;
-  // try { webview.send('cms-to-page', msg); } catch {}
+
+  try {
+    webview.send("cms-to-page", msg);
+  } catch (error) {
+    console.warn("Failed to send message to webview via ipc:", error);
+  }
+
   try {
     webview.contentWindow.postMessage(msg, "*");
-  } catch {}
-  // Also try executeJavaScript for robustness
-  try {
-    webview
-      .executeJavaScript(
-        `window.postMessage(${JSON.stringify(msg)}, '*')`,
+  } catch (error) {
+    console.warn("Failed to send message to webview via postMessage:", error);
+  }
+}
+
+function startSelectionPolling() {
+  if (selectionPollTimer) {
+    clearInterval(selectionPollTimer);
+    selectionPollTimer = null;
+  }
+
+  if (state.mode !== "select") return;
+
+  selectionPollTimer = setInterval(async () => {
+    if (!webview || webview.classList.contains("hidden")) return;
+
+    try {
+      const info = await webview.executeJavaScript(
+        `
+        (() => {
+          const el = document.querySelector('[data-cms-selected]');
+          if (!el) return null;
+          el.removeAttribute('data-cms-selected');
+
+          const tag = el.tagName.toLowerCase();
+          const id = el.id ? '#' + CSS.escape(el.id) : null;
+          const classes = typeof el.className === 'string' ? el.className.trim() : '';
+
+          const parts = [];
+          let current = el;
+          while (current && current !== document.body) {
+            let part = current.tagName.toLowerCase();
+            if (current.id) {
+              parts.unshift('#' + CSS.escape(current.id));
+              break;
+            }
+            const siblings = Array.from(current.parentElement?.children || []).filter(
+              (s) => s.tagName === current.tagName,
+            );
+            if (siblings.length > 1) {
+              const idx = siblings.indexOf(current) + 1;
+              part += ':nth-of-type(' + idx + ')';
+            }
+            parts.unshift(part);
+            current = current.parentElement;
+          }
+
+          return {
+            tag,
+            selector: parts.join(' > '),
+            id: el.id || null,
+            classes,
+            text: (tag !== 'img' && tag !== 'input' && tag !== 'textarea') ? el.textContent.trim() : null,
+            src: tag === 'img' ? el.getAttribute('src') : null,
+            href: tag === 'a' ? el.getAttribute('href') : null,
+            placeholder: (tag === 'input' || tag === 'textarea') ? el.getAttribute('placeholder') : null,
+            value: (tag === 'input' || tag === 'textarea') ? el.value : null,
+            alt: tag === 'img' ? (el.getAttribute('alt') || '') : null,
+          };
+        })();
+      `,
         true,
-      )
-      .catch(() => {});
-  } catch {}
+      );
+
+      if (info) {
+        onElementSelected(info);
+      }
+    } catch (error) {
+      console.warn("Selection poll failed:", error);
+    }
+  }, 120);
 }
 
 // ── Open Project ──────────────────────────────────────────────────────────────
@@ -147,41 +216,93 @@ fileSwitcher.addEventListener("change", () => {
   if (fileSwitcher.value) loadFile(fileSwitcher.value);
 });
 
-function loadFile(filePath) {
+async function loadFile(filePath) {
   state.activeFile = filePath;
   state.activeFileName = filePath.replace(/\\/g, "/").split("/").pop();
   state.injectReady = false;
   state.selected = null;
   showPanel(placeholderSt);
+  startSelectionPolling();
 
   // Show webview
   previewEmpty.classList.add("hidden");
   webview.classList.remove("hidden");
+
+  try {
+    const preloadPath = await window.editorAPI.getWebviewPreload();
+    if (preloadPath) {
+      webview.setAttribute("preload", preloadPath);
+    }
+  } catch (error) {
+    console.warn("Unable to attach webview preload bridge:", error);
+  }
 
   // Electron's webview needs a file:// URL
   const fileUrl = "file:///" + filePath.replace(/\\/g, "/");
   webview.src = fileUrl;
 }
 
-// ── Webview events ────────────────────────────────────────────────────────────
+async function injectSelectionScript() {
+  if (!webview || webview.classList.contains("hidden")) return;
 
-webview.addEventListener("did-finish-load", async () => {
-  // Inject our script into the webview
   try {
     const script = await window.editorAPI.readInjectScript();
     await webview.executeJavaScript(script, true);
+    state.injectReady = true;
+    sendToWebview({ type: "cms-set-mode", payload: state.mode });
   } catch (e) {
     console.error("Inject failed:", e);
   }
+}
+
+// ── Webview events ────────────────────────────────────────────────────────────
+
+webview.addEventListener("console-message", (event) => {
+  console.log(`[webview:${event.level}] ${event.message}`);
+});
+
+webview.addEventListener("did-finish-load", async () => {
+  setTimeout(async () => {
+    try {
+      const bridgeReady = await webview.executeJavaScript(
+        "window.cmsBridge && typeof window.cmsBridge.ping === 'function' ? window.cmsBridge.ping() : false",
+        true,
+      );
+      console.log("[renderer] bridge ready", bridgeReady);
+      if (bridgeReady) {
+        showToast("Selection bridge ready", "success", 1000);
+      }
+    } catch (error) {
+      console.warn("Guest readiness check failed", error);
+    }
+
+    injectSelectionScript();
+    startSelectionPolling();
+  }, 300);
 });
 
 // Receive messages from inject.js inside the webview (via preload relay)
-// Receive messages from inject.js inside the webview
+webview.addEventListener("ipc-message", (event) => {
+  const { channel, args = [] } = event;
+  if (channel !== "cms-message") return;
+
+  const [message] = args;
+  console.log("[renderer] ipc-message", message);
+  const { type, payload } = message || {};
+  if (type === "cms-inject-ready") {
+    state.injectReady = true;
+    sendToWebview({ type: "cms-set-mode", payload: state.mode });
+    return;
+  }
+  if (type === "cms-element-selected") {
+    onElementSelected(payload);
+  }
+});
+
 window.addEventListener("message", (e) => {
   const { type, payload } = e.data || {};
   if (type === "cms-inject-ready") {
     state.injectReady = true;
-    // Restore current mode
     sendToWebview({ type: "cms-set-mode", payload: state.mode });
     return;
   }
@@ -211,6 +332,7 @@ function setMode(newMode) {
   }
 
   sendToWebview({ type: "cms-set-mode", payload: newMode });
+  startSelectionPolling();
 }
 
 // ── Element Selected ──────────────────────────────────────────────────────────

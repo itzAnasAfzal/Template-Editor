@@ -23,7 +23,6 @@
     "h6",
     "p",
     "span",
-    "button",
     "a",
     "li",
     "label",
@@ -36,6 +35,9 @@
 
   let mode = "interact"; // 'interact' | 'select'
   let hoveredEl = null;
+
+  window.__cmsInjected = true;
+  window.__cmsSelection = null;
 
   // ── Highlight overlay ────────────────────────────────────────────────────
 
@@ -154,11 +156,34 @@
 
   // ── Event handlers ───────────────────────────────────────────────────────
 
+  function getEditableElement(target, event) {
+    let element = null;
+
+    if (
+      event &&
+      typeof event.clientX === "number" &&
+      typeof event.clientY === "number"
+    ) {
+      element = document.elementFromPoint(event.clientX, event.clientY);
+    }
+
+    if (!element && target) {
+      element =
+        target && target.nodeType === Node.ELEMENT_NODE
+          ? target
+          : target.parentElement;
+    }
+
+    return element && element.closest
+      ? element.closest(
+          "h1,h2,h3,h4,h5,h6,p,span,a,li,label,img,input,textarea",
+        )
+      : null;
+  }
+
   function onMouseover(e) {
     if (mode !== "select") return;
-    const el = e.target.closest(
-      "h1,h2,h3,h4,h5,h6,p,span,button,a,li,label,img,input,textarea",
-    );
+    const el = getEditableElement(e.target, e);
     if (!el) return;
     if (hoveredEl && hoveredEl !== el) removeHighlight(hoveredEl);
     hoveredEl = el;
@@ -167,20 +192,16 @@
 
   function onMouseout(e) {
     if (mode !== "select") return;
-    const el = e.target.closest(
-      "h1,h2,h3,h4,h5,h6,p,span,button,a,li,label,img,input,textarea",
-    );
+    const el = getEditableElement(e.target, e);
     if (el && el === hoveredEl) {
       removeHighlight(el);
       hoveredEl = null;
     }
   }
 
-  function onClick(e) {
+  function onSelectAction(e) {
     if (mode !== "select") return;
-    const el = e.target.closest(
-      "h1,h2,h3,h4,h5,h6,p,span,button,a,li,label,img,input,textarea",
-    );
+    const el = getEditableElement(e.target, e);
     if (!el) return;
 
     e.preventDefault();
@@ -188,16 +209,21 @@
     e.stopImmediatePropagation();
 
     const info = getElementInfo(el);
-    // Communicate up to the renderer shell
-    window.top.postMessage(
-      { type: "cms-element-selected", payload: info },
-      "*",
-    );
+    window.__cmsSelection = info;
+
+    const previous = document.querySelector("[data-cms-selected]");
+    if (previous && previous !== el) {
+      previous.removeAttribute("data-cms-selected");
+    }
+    el.setAttribute("data-cms-selected", "true");
   }
 
   document.addEventListener("mouseover", onMouseover, true);
   document.addEventListener("mouseout", onMouseout, true);
-  document.addEventListener("click", onClick, true);
+  document.addEventListener("mousedown", onSelectAction, true);
+  document.addEventListener("pointerdown", onSelectAction, true);
+  document.addEventListener("touchstart", onSelectAction, true);
+  document.addEventListener("click", onSelectAction, true);
 
   // ── Live DOM update messages ─────────────────────────────────────────────
 
@@ -252,5 +278,5 @@
   });
 
   // ── Signal ready ─────────────────────────────────────────────────────────
-  window.top.postMessage({ type: "cms-inject-ready" }, "*");
+  window.postMessage({ type: "cms-inject-ready" }, "*");
 })();
