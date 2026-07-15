@@ -1,0 +1,12 @@
+Template Editor
+├── .gitignore
+├── main.js
+├── package-lock.json
+├── package.json
+├── preload.js
+├── preview
+│   └── inject.js
+├── renderer
+│   ├── index.html
+│   ├── renderer.js
+│   └── styles.css
