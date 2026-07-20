@@ -26,15 +26,50 @@
     "a",
     "li",
     "label",
+    "button",
+    "strong",
+    "b",
+    "em",
+    "i",
+    "u",
+    "small",
+    "mark",
     "img",
     "input",
     "textarea",
+  ]);
+
+  const DECORATIVE_TAGS = new Set([
+    "img",
+    "svg",
+    "script",
+    "style",
+    "link",
+    "meta",
+    "noscript",
+    "canvas",
+    "video",
+    "audio",
+    "iframe",
+    "object",
+    "source",
+    "path",
+    "circle",
+    "rect",
+    "polygon",
+    "line",
+    "polyline",
+    "ellipse",
+    "g",
+    "br",
+    "hr",
   ]);
 
   // ── State ────────────────────────────────────────────────────────────────
 
   let mode = "interact"; // 'interact' | 'select'
   let hoveredEl = null;
+  let textEntryCounter = 0;
 
   window.__cmsInjected = true;
   window.__cmsSelection = null;
@@ -125,13 +160,103 @@
     return parts.join(" > ");
   }
 
+  function buildElementPath(el) {
+    const path = [];
+    let current = el;
+
+    while (current && current !== document.body) {
+      const parent = current.parentElement;
+      if (!parent) break;
+      const siblings = Array.from(parent.children || []);
+      const index = siblings.indexOf(current);
+      if (index >= 0) {
+        path.unshift(index);
+      }
+      current = parent;
+    }
+
+    return path;
+  }
+
+  // ── Text-node helpers ──────────────────────────────────────────────────
+
+  function hasMeaningfulText(node) {
+    if (!node) return false;
+    const text = node.textContent || "";
+    const stripped = text.replace(/[\s\u200B-\u200D\uFEFF]/g, "");
+    return stripped.length > 0;
+  }
+
+  function isDecorativeWrapper(el) {
+    if (!el || el.nodeType !== Node.ELEMENT_NODE) return false;
+    const tag = el.tagName.toLowerCase();
+    if (DECORATIVE_TAGS.has(tag)) return true;
+    if (tag === "span") {
+      const hasImg = el.querySelector(
+        "img,svg,script,style,canvas,video,audio,iframe,object",
+      );
+      return hasImg || !hasMeaningfulText(el);
+    }
+    return false;
+  }
+
+  function getEntryLabel(node, rootEl) {
+    let current = node.parentElement;
+    while (current && current !== rootEl) {
+      const tag = current.tagName.toLowerCase();
+      if (EDITABLE_TAGS.has(tag) && tag !== "span") {
+        return `${tag} text`;
+      }
+      current = current.parentElement;
+    }
+    return "Text";
+  }
+
+  function collectTextEntries(rootEl) {
+    if (!rootEl || rootEl.nodeType !== Node.ELEMENT_NODE) return [];
+
+    const entries = [];
+
+    function walk(node, path = []) {
+      if (!node) return;
+
+      if (node.nodeType === Node.TEXT_NODE) {
+        const trimmed = (node.textContent || "").replace(/^\s+|\s+$/g, "");
+        if (trimmed.length > 0) {
+          entries.push({
+            id: `text-${++textEntryCounter}`,
+            text: trimmed,
+            path: [...path],
+            label: getEntryLabel(node.parentElement, rootEl),
+          });
+        }
+        return;
+      }
+
+      if (node.nodeType !== Node.ELEMENT_NODE) return;
+
+      const tag = node.tagName.toLowerCase();
+      if (DECORATIVE_TAGS.has(tag)) return;
+      if (tag === "span" && isDecorativeWrapper(node)) return;
+
+      Array.from(node.childNodes || []).forEach((child, index) => {
+        walk(child, [...path, index]);
+      });
+    }
+
+    walk(rootEl, []);
+    return entries;
+  }
+
   // ── Get element info ─────────────────────────────────────────────────────
 
   function getElementInfo(el) {
     const tag = el.tagName.toLowerCase();
+    const textEntries = collectTextEntries(el);
     return {
       tag,
       selector: buildSelector(el),
+      elementPath: buildElementPath(el),
       id: el.id || null,
       classes: typeof el.className === "string" ? el.className.trim() : "",
       // Text content
@@ -139,6 +264,7 @@
         tag !== "img" && tag !== "input" && tag !== "textarea"
           ? el.textContent.trim()
           : null,
+      textEntries,
       // Image
       src: tag === "img" ? el.getAttribute("src") : null,
       // Link
@@ -174,11 +300,22 @@
           : target.parentElement;
     }
 
-    return element && element.closest
-      ? element.closest(
-          "h1,h2,h3,h4,h5,h6,p,span,a,li,label,img,input,textarea",
-        )
-      : null;
+    if (!element || !element.closest) return null;
+
+    const matched = element.closest(
+      "h1,h2,h3,h4,h5,h6,p,span,a,li,label,button,strong,b,em,i,u,small,mark,img,input,textarea",
+    );
+
+    if (!matched) return null;
+    if (
+      matched.tagName &&
+      matched.tagName.toLowerCase() === "span" &&
+      isDecorativeWrapper(matched)
+    ) {
+      return null;
+    }
+
+    return matched;
   }
 
   function onMouseover(e) {
@@ -272,6 +409,29 @@
         }
       } catch {
         /* selector may be invalid during typing */
+      }
+      return;
+    }
+
+    if (type === "cms-update-text-node") {
+      const { selector, path = [], newValue } = payload;
+      try {
+        const root = document.querySelector(selector);
+        if (!root) return;
+
+        let current = root;
+        for (const index of path) {
+          if (!current || !current.childNodes || !current.childNodes[index]) {
+            return;
+          }
+          current = current.childNodes[index];
+        }
+
+        if (current && current.nodeType === Node.TEXT_NODE) {
+          current.textContent = newValue;
+        }
+      } catch {
+        /* path may be invalid during typing */
       }
       return;
     }

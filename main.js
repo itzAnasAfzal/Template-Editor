@@ -115,6 +115,30 @@ function scanHtmlFiles(dir) {
   }
 }
 
+function findElementByPath($, rootEl, path = []) {
+  let current = rootEl;
+  for (const index of path) {
+    if (!current || !current.length) return null;
+    const children = current.children().toArray();
+    const target = children[index];
+    if (!target) return null;
+    current = $(target);
+  }
+  return current && current.length ? current.get(0) : null;
+}
+
+function findTextNodeAtPath($, rootEl, path = []) {
+  let current = rootEl;
+  for (const index of path) {
+    if (!current || !current.length) return null;
+    const nodes = current.contents().toArray();
+    const target = nodes[index];
+    if (!target) return null;
+    current = $(target);
+  }
+  return current && current.length ? current.get(0) : null;
+}
+
 // ─── IPC: Read HTML File ─────────────────────────────────────────────────────
 
 ipcMain.handle("read-file", async (_, filePath) => {
@@ -152,10 +176,32 @@ ipcMain.handle("save-changes", async (_, changes) => {
       const $ = cheerio.load(html, { decodeEntities: false });
 
       for (const change of fileChanges) {
-        const el = $(change.selector);
+        let el = $(change.selector);
+        
+        if (!el.length) {
+          // Fallback: remove strict child combinators and nth-of-type on common wrapper tags
+          let loose = change.selector.replace(/\s*>\s*/g, ' ');
+          loose = loose.replace(/(div|span|section):nth-of-type\(\d+\)\s*/g, '');
+          loose = loose.trim();
+          
+          if (loose) {
+            el = $(loose);
+          }
+          
+          // Last resort fallback if it has an ID
+          if (!el.length && change.selector.includes('#')) {
+             const idMatch = change.selector.match(/(#[^\s>:]+)/);
+             if (idMatch) {
+               const idPart = idMatch[1];
+               const tagPart = change.selector.split('>').pop().split(':')[0].trim();
+               el = $(`${idPart} ${tagPart}`);
+             }
+          }
+        }
+
         if (!el.length) {
           errors.push(
-            `Selector not found: ${change.selector} in ${path.basename(filePath)}`,
+            `Selector not found: ${change.selector} in ${path.basename(filePath)}`
           );
           continue;
         }
@@ -164,6 +210,20 @@ ipcMain.handle("save-changes", async (_, changes) => {
           case "textContent":
             el.text(change.newValue);
             break;
+          case "textNode": {
+            const targetEl = el;
+            const textNode = targetEl
+              ? findTextNodeAtPath($, targetEl, change.path || [])
+              : null;
+            if (textNode) {
+              textNode.data = change.newValue;
+            } else {
+              errors.push(
+                `Text node not found for ${path.basename(filePath)} using selector ${change.selector}`,
+              );
+            }
+            break;
+          }
           case "html":
             el.html(change.newValue);
             break;

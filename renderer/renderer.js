@@ -151,12 +151,73 @@ function startSelectionPolling() {
             current = current.parentElement;
           }
 
+          const decorateEntryLabel = (node, rootEl) => {
+            let current = node.parentElement;
+            while (current && current !== rootEl) {
+              const tagName = current.tagName.toLowerCase();
+              if (['h1','h2','h3','h4','h5','h6','p','a','li','label','button','strong','b','em','i','u','small','mark','span'].includes(tagName) && tagName !== 'span') {
+                return tagName + ' text';
+              }
+              current = current.parentElement;
+            }
+            return 'Text';
+          };
+
+          const hasMeaningfulText = (node) => {
+            if (!node) return false;
+            const text = node.textContent || '';
+            const stripped = text.replace(/[\\s\\u200B-\\u200D\\uFEFF]/g, '');
+            return stripped.length > 0;
+          };
+
+          const decorativeTags = new Set(['img','svg','script','style','link','meta','noscript','canvas','video','audio','iframe','object','source','path','circle','rect','polygon','line','polyline','ellipse','g','br','hr']);
+
+          const isDecorativeWrapper = (candidate) => {
+            if (!candidate) return false;
+            const tag = candidate.tagName.toLowerCase();
+            if (decorativeTags.has(tag)) return true;
+            if (tag === 'span') {
+              const hasImg = candidate.querySelector('img,svg,script,style,canvas,video,audio,iframe,object');
+              return hasImg || !hasMeaningfulText(candidate);
+            }
+            return false;
+          };
+
+          const collectTextEntries = (rootEl) => {
+            const entries = [];
+            let counter = 0;
+
+            const walk = (node, path = []) => {
+              if (!node) return;
+              if (node.nodeType === Node.TEXT_NODE) {
+                if (hasMeaningfulText(node)) {
+                  entries.push({
+                    id: 'text-' + (++counter),
+                    text: node.textContent.replace(/^\\s+|\\s+$/g, ''),
+                    path: [...path],
+                    label: decorateEntryLabel(node, rootEl),
+                  });
+                }
+                return;
+              }
+              if (node.nodeType !== Node.ELEMENT_NODE) return;
+              const tag = node.tagName.toLowerCase();
+              if (decorativeTags.has(tag)) return;
+              if (tag === 'span' && isDecorativeWrapper(node)) return;
+              Array.from(node.childNodes || []).forEach((child, index) => walk(child, [...path, index]));
+            };
+
+            walk(rootEl, []);
+            return entries;
+          };
+
           return {
             tag,
             selector: parts.join(' > '),
             id: el.id || null,
             classes,
             text: (tag !== 'img' && tag !== 'input' && tag !== 'textarea') ? el.textContent.trim() : null,
+            textEntries: collectTextEntries(el),
             src: tag === 'img' ? el.getAttribute('src') : null,
             href: tag === 'a' ? el.getAttribute('href') : null,
             placeholder: (tag === 'input' || tag === 'textarea') ? el.getAttribute('placeholder') : null,
@@ -367,6 +428,92 @@ function onElementSelected(info) {
 
 // ── Text Panel ────────────────────────────────────────────────────────────────
 
+function samePath(a, b) {
+  const left = Array.isArray(a) ? a : [];
+  const right = Array.isArray(b) ? b : [];
+  return (
+    left.length === right.length &&
+    left.every((value, index) => value === right[index])
+  );
+}
+
+function getSelectedTextEntry(target) {
+  if (!state.selected || !Array.isArray(state.selected.textEntries)) {
+    return null;
+  }
+
+  const nodeId = target.dataset.nodeId;
+  if (nodeId) {
+    return (
+      state.selected.textEntries.find((entry) => entry.id === nodeId) || null
+    );
+  }
+
+  return state.selected.textEntries[0] || null;
+}
+
+function renderTextEntries(info) {
+  const existing = document.getElementById("text-entries");
+  if (existing) existing.remove();
+
+  const entries = Array.isArray(info.textEntries) ? info.textEntries : [];
+  const container = document.createElement("div");
+  container.id = "text-entries";
+  container.style.display = "flex";
+  container.style.flexDirection = "column";
+  container.style.gap = "10px";
+  container.style.marginTop = "10px";
+
+  if (entries.length > 1) {
+    $("text-input").classList.add("hidden");
+    entries.forEach((entry) => {
+      const wrapper = document.createElement("div");
+      const label = document.createElement("label");
+      label.className = "field-label";
+      label.textContent = entry.label || "Text";
+      const input = document.createElement("input");
+      input.type = "text";
+      input.className = "edit-input";
+      input.value = entry.text || "";
+      input.dataset.nodeId = entry.id;
+      input.dataset.path = entry.path.join(",");
+      input.addEventListener("input", (event) => {
+        const targetEntry = getSelectedTextEntry(event.target);
+        if (!targetEntry || !state.selected) return;
+        liveUpdateTextNode(
+          state.selected.selector,
+          targetEntry.path,
+          event.target.value,
+        );
+      });
+      input.addEventListener("change", (event) => {
+        const targetEntry = getSelectedTextEntry(event.target);
+        if (!targetEntry || !state.selected) return;
+        recordChange({
+          file: state.selected.file,
+          selector: state.selected.selector,
+          elementPath: state.selected.elementPath || [],
+          property: "textNode",
+          path: targetEntry.path,
+          oldValue: targetEntry.text || "",
+          newValue: event.target.value,
+        });
+        targetEntry.text = event.target.value;
+      });
+      wrapper.appendChild(label);
+      wrapper.appendChild(input);
+      container.appendChild(wrapper);
+    });
+    textPanel.insertBefore(container, textPanel.querySelector(".meta-grid"));
+  } else {
+    $("text-input").classList.remove("hidden");
+    const entry = entries[0] || null;
+    $("text-input").value = entry ? entry.text || "" : info.text || "";
+    $("text-input").dataset.nodeId = entry ? entry.id : "";
+    $("text-input").dataset.path = entry ? entry.path.join(",") : "";
+  }
+}
+
 function populateTextPanel(info) {
   const { tag, text, selector, id, classes } = info;
   $("text-tag-badge").textContent = tag.toUpperCase();
@@ -375,24 +522,34 @@ function populateTextPanel(info) {
   $("meta-tag").textContent = tag;
   $("meta-id").textContent = id || "";
   $("meta-classes").textContent = classes || "";
+
+  state.selected.textEntries = Array.isArray(info.textEntries)
+    ? info.textEntries
+    : [];
+  renderTextEntries(info);
 }
 
 $("text-input").addEventListener("input", (e) => {
   if (!state.selected) return;
-  const newValue = e.target.value;
-  liveUpdate(state.selected.selector, "textContent", newValue);
+  const entry = getSelectedTextEntry(e.target);
+  if (!entry) return;
+  liveUpdateTextNode(state.selected.selector, entry.path, e.target.value);
 });
 
 $("text-input").addEventListener("change", (e) => {
   if (!state.selected) return;
+  const entry = getSelectedTextEntry(e.target);
+  if (!entry) return;
   recordChange({
     file: state.selected.file,
     selector: state.selected.selector,
-    property: "textContent",
-    oldValue: state.selected.text || "",
+    elementPath: state.selected.elementPath || [],
+    property: "textNode",
+    path: entry.path,
+    oldValue: entry.text || "",
     newValue: e.target.value,
   });
-  state.selected.text = e.target.value; // Update so subsequent undo knows old
+  entry.text = e.target.value;
 });
 
 // ── Image Panel ───────────────────────────────────────────────────────────────
@@ -569,6 +726,13 @@ function liveUpdate(selector, property, newValue) {
   });
 }
 
+function liveUpdateTextNode(selector, path, newValue) {
+  sendToWebview({
+    type: "cms-update-text-node",
+    payload: { selector, path, newValue },
+  });
+}
+
 // ── Change Recording ──────────────────────────────────────────────────────────
 
 function recordChange(change) {
@@ -580,7 +744,8 @@ function recordChange(change) {
     (c) =>
       c.file === change.file &&
       c.selector === change.selector &&
-      c.property === change.property,
+      c.property === change.property &&
+      samePath(c.path, change.path),
   );
 
   if (existing) {
@@ -602,14 +767,19 @@ btnUndo.addEventListener("click", () => {
   const last = state.history.pop();
 
   // Revert live DOM
-  liveUpdate(last.selector, last.property, last.oldValue);
+  if (last.property === "textNode") {
+    liveUpdateTextNode(last.selector, last.path, last.oldValue);
+  } else {
+    liveUpdate(last.selector, last.property, last.oldValue);
+  }
 
   // Update or remove from pendingChanges
   const idx = state.pendingChanges.findIndex(
     (c) =>
       c.file === last.file &&
       c.selector === last.selector &&
-      c.property === last.property,
+      c.property === last.property &&
+      samePath(c.path, last.path),
   );
 
   if (idx !== -1) {
@@ -637,6 +807,21 @@ function syncPanelToUndo(change) {
         $("text-input").value = change.oldValue;
       if (!$("link-text-input").classList.contains("hidden"))
         $("link-text-input").value = change.oldValue;
+      break;
+    case "textNode":
+      if (state.selected && Array.isArray(state.selected.textEntries)) {
+        const entry = state.selected.textEntries.find((item) =>
+          samePath(item.path, change.path),
+        );
+        if (entry) {
+          entry.text = change.oldValue;
+          const input = document.querySelector(
+            `#text-entries input[data-node-id="${entry.id}"]`,
+          );
+          if (input) input.value = change.oldValue;
+          else $("text-input").value = change.oldValue;
+        }
+      }
       break;
     case "src":
       $("img-src-display").textContent = change.oldValue;
