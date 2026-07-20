@@ -30,7 +30,6 @@
     "strong",
     "b",
     "em",
-    "i",
     "u",
     "small",
     "mark",
@@ -41,6 +40,7 @@
 
   const DECORATIVE_TAGS = new Set([
     "img",
+    "i",
     "svg",
     "script",
     "style",
@@ -112,11 +112,11 @@
     const cls =
       el.className && typeof el.className === "string"
         ? el.className
-            .trim()
-            .split(/\s+/)
-            .map((c) => `.${c}`)
-            .join("")
-            .slice(0, 20)
+          .trim()
+          .split(/\s+/)
+          .map((c) => `.${c}`)
+          .join("")
+          .slice(0, 20)
         : "";
 
     badge.textContent = `${tag}${id || cls}`;
