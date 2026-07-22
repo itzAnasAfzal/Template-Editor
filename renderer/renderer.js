@@ -125,7 +125,7 @@ function startSelectionPolling() {
         `
         (() => {
           const el = document.querySelector('[data-cms-selected]');
-          if (!el) return null;
+          if (!el || (el.closest && el.closest('.not-editable'))) return null;
           el.removeAttribute('data-cms-selected');
 
           const tag = el.tagName.toLowerCase();
@@ -201,6 +201,7 @@ function startSelectionPolling() {
                 return;
               }
               if (node.nodeType !== Node.ELEMENT_NODE) return;
+              if (node.closest && node.closest('.not-editable')) return;
               const tag = node.tagName.toLowerCase();
               if (decorativeTags.has(tag)) return;
               if (tag === 'span' && isDecorativeWrapper(node)) return;

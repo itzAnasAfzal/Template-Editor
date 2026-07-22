@@ -234,6 +234,7 @@
       }
 
       if (node.nodeType !== Node.ELEMENT_NODE) return;
+      if (node.closest && node.closest(".not-editable")) return;
 
       const tag = node.tagName.toLowerCase();
       if (DECORATIVE_TAGS.has(tag)) return;
@@ -307,6 +308,7 @@
     );
 
     if (!matched) return null;
+    if (matched.closest && matched.closest(".not-editable")) return null;
     if (
       matched.tagName &&
       matched.tagName.toLowerCase() === "span" &&
