@@ -241,7 +241,7 @@ function startSelectionPolling() {
 
 // ── Open Project ──────────────────────────────────────────────────────────────
 
-btnOpenProject.addEventListener("click", async () => {
+async function loadProject() {
   const result = await window.editorAPI.openProject();
   if (!result) return;
 
@@ -251,7 +251,7 @@ btnOpenProject.addEventListener("click", async () => {
   // Populate file switcher
   fileSwitcher.innerHTML = "";
   if (!htmlFiles.length) {
-    showToast("No HTML files found in that folder.", "error");
+    showToast("No HTML files found in the 'main' folder.", "error");
     return;
   }
 
@@ -271,8 +271,12 @@ btnOpenProject.addEventListener("click", async () => {
 
   // Load first file
   loadFile(htmlFiles[0].path);
-  showToast(`Opened: ${folderName}`, "success");
-});
+  showToast(`Loaded: ${folderName}`, "success");
+}
+
+if (btnOpenProject) {
+  btnOpenProject.addEventListener("click", loadProject);
+}
 
 fileSwitcher.addEventListener("change", () => {
   if (fileSwitcher.value) loadFile(fileSwitcher.value);
@@ -881,4 +885,5 @@ $("btn-close").addEventListener("click", () => window.editorAPI.close());
 (function init() {
   showPanel(noProjectSt);
   updateSaveButton();
+  loadProject();
 })();

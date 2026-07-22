@@ -1,6 +1,6 @@
 {
   "name": "template-editor",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A local CMS for static HTML websites — visual content editing without touching code.",
   "author": "Muhammad Anas Afzal",
   "main": "main.js",

@@ -88,17 +88,32 @@ ipcMain.on("window-maximize", () => {
 });
 ipcMain.on("window-close", () => mainWindow.close());
 
-// ─── IPC: Open Project Folder ────────────────────────────────────────────────
+function getProjectRoot() {
+  if (process.env.PORTABLE_EXECUTABLE_DIR) {
+    return process.env.PORTABLE_EXECUTABLE_DIR;
+  }
+  if (app.isPackaged) {
+    return path.dirname(app.getPath("exe"));
+  }
+  return __dirname;
+}
 
 ipcMain.handle("open-project", async () => {
-  const result = await dialog.showOpenDialog(mainWindow, {
-    title: "Open Website Folder",
-    properties: ["openDirectory"],
-  });
+  // const result = await dialog.showOpenDialog(mainWindow, {
+  //   title: "Open Website Folder",
+  //   properties: ["openDirectory"],
+  // });
+  //
+  // if (result.canceled || !result.filePaths.length) return null;
+  //
+  // const projectPath = result.filePaths[0];
 
-  if (result.canceled || !result.filePaths.length) return null;
-
-  const projectPath = result.filePaths[0];
+  const baseDir = getProjectRoot();
+  const projectPath = path.join(baseDir, "main");
+  console.log("[main] Target projectPath:", projectPath);
+  if (!fs.existsSync(projectPath)) {
+    fs.mkdirSync(projectPath, { recursive: true });
+  }
   const htmlFiles = scanHtmlFiles(projectPath);
 
   return { projectPath, htmlFiles };
