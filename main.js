@@ -40,10 +40,10 @@ function createWindow() {
 
   mainWindow.loadFile(path.join(__dirname, "renderer", "index.html"));
 
-  // Open Chrome DevTools
-  mainWindow.webContents.openDevTools({
-    mode: "detach",
-  });
+  // // Open Chrome DevTools
+  // mainWindow.webContents.openDevTools({
+  //   mode: "detach",
+  // });
   mainWindow.once("ready-to-show", () => {
     mainWindow.show();
   });
@@ -177,31 +177,38 @@ ipcMain.handle("save-changes", async (_, changes) => {
 
       for (const change of fileChanges) {
         let el = $(change.selector);
-        
+
         if (!el.length) {
           // Fallback: remove strict child combinators and nth-of-type on common wrapper tags
-          let loose = change.selector.replace(/\s*>\s*/g, ' ');
-          loose = loose.replace(/(div|span|section):nth-of-type\(\d+\)\s*/g, '');
+          let loose = change.selector.replace(/\s*>\s*/g, " ");
+          loose = loose.replace(
+            /(div|span|section):nth-of-type\(\d+\)\s*/g,
+            "",
+          );
           loose = loose.trim();
-          
+
           if (loose) {
             el = $(loose);
           }
-          
+
           // Last resort fallback if it has an ID
-          if (!el.length && change.selector.includes('#')) {
-             const idMatch = change.selector.match(/(#[^\s>:]+)/);
-             if (idMatch) {
-               const idPart = idMatch[1];
-               const tagPart = change.selector.split('>').pop().split(':')[0].trim();
-               el = $(`${idPart} ${tagPart}`);
-             }
+          if (!el.length && change.selector.includes("#")) {
+            const idMatch = change.selector.match(/(#[^\s>:]+)/);
+            if (idMatch) {
+              const idPart = idMatch[1];
+              const tagPart = change.selector
+                .split(">")
+                .pop()
+                .split(":")[0]
+                .trim();
+              el = $(`${idPart} ${tagPart}`);
+            }
           }
         }
 
         if (!el.length) {
           errors.push(
-            `Selector not found: ${change.selector} in ${path.basename(filePath)}`
+            `Selector not found: ${change.selector} in ${path.basename(filePath)}`,
           );
           continue;
         }
